@@ -11,24 +11,24 @@ A [Paseo](https://paseo.sh) plugin for inspecting code changes made during an ag
 - **Collapsible Per-Turn Chat Card**: Appends a compact, default-collapsed file summary card at the end of turns that modify files, with a configurable visible-row limit so large turns don't stretch the chat timeline.
 - **Quick Entry Points**: Open via the composer `Diff` pill, `/diff [session|turn]`, Command Center (`⌘K` / `Ctrl+K`), or any per-turn file card.
 
-## 一键让 AI 从源码安装
+## Install from Source with an AI Assistant
 
-将下面这段提示词直接发送给你的 AI 助手（Paseo / Claude Code / Codex / Antigravity 等），即可自动从 GitHub 源码克隆并安装到本地 Paseo（不通过 Paseo 官方插件市场）：
+Copy the prompt below into your AI assistant (Paseo, Claude Code, Codex, Antigravity, or similar) to clone the GitHub repository and install the plugin in your local Paseo instance.
 
 ```text
-请帮我从源码安装 Paseo 插件 paseo-session-diff（不要使用 Paseo 官方插件市场 registry 安装）：
+Please install the Paseo plugin paseo-session-diff from source, without using the official Paseo plugin registry.
 
-1. 仓库地址：https://github.com/abneil69/paseo-session-diff.git
-2. 先检查本机 Paseo daemon 状态（`paseo daemon status --json`），查看 `<home>/config.json` 中的 `pluginsEnabled` 是否为 `true`；如果未开启，先向我确认并提示插件为非沙箱可信代码，经我同意后再开启并执行 `paseo reload --json`。
-3. 将仓库克隆到本地目录（默认 `~/paseo-plugins/paseo-session-diff`，如目录已存在则拉取最新代码）。
-4. 进入该目录安装依赖并运行检查：`npm install && npm run typecheck && npm test`。
-5. 使用本地源码目录安装插件：`paseo plugin install /绝对路径/paseo-session-diff`（若已安装同名插件则执行 `paseo plugin reload paseo-session-diff`）。
-6. 执行 `paseo plugin ls paseo-session-diff` 确认插件状态为 `running` 且无报错，然后告诉我安装结果。
+1. Use the repository at https://github.com/abneil69/paseo-session-diff.git.
+2. Check the local Paseo daemon with `paseo daemon status --json` and verify that `pluginsEnabled` is `true` in `<home>/config.json`. If plugins are disabled, explain that plugins run as trusted code without a sandbox and ask for my approval before enabling them and running `paseo reload --json`.
+3. Clone the repository into `~/paseo-plugins/paseo-session-diff` by default. If the checkout already exists, pull the latest changes.
+4. From the checkout, install the dependencies and run the checks with `npm install && npm run typecheck && npm test`.
+5. Install the plugin from the local checkout with `paseo plugin install /absolute/path/to/paseo-session-diff`. If the plugin is already installed, run `paseo plugin reload paseo-session-diff`.
+6. Run `paseo plugin ls paseo-session-diff` to confirm that the plugin is `running` with no errors, then report the installation result.
 ```
 
-## 手动从源码安装
+## Install from Source Manually
 
-### 方式一：本地源码目录安装（推荐，便于后续开发与更新）
+### Option 1. Install from a Local Checkout (Recommended for Development and Updates)
 
 ```bash
 git clone https://github.com/abneil69/paseo-session-diff.git ~/paseo-plugins/paseo-session-diff
@@ -40,7 +40,7 @@ paseo plugin install "$PWD"
 paseo plugin ls paseo-session-diff
 ```
 
-后续更新：
+To update the local installation, run these commands.
 
 ```bash
 cd ~/paseo-plugins/paseo-session-diff
@@ -49,7 +49,7 @@ npm install
 paseo plugin reload paseo-session-diff
 ```
 
-### 方式二：直接通过 Git URL 源码安装
+### Option 2. Install Directly from a Git URL
 
 ```bash
 paseo plugin install git:https://github.com/abneil69/paseo-session-diff.git
