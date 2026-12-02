@@ -3,6 +3,7 @@ import { copyText, Icon, ScrollView, useToast } from "@getpaseo/plugin/client/ui
 import { useMemo, useSyncExternalStore } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { formatUnifiedDiff, type DiffHunk } from "../shared/diff";
+import type { FileDiffEntry } from "../shared/session-changes";
 import {
   detectLanguage,
   resolveSyntaxColors,
@@ -19,6 +20,17 @@ export const MONO_FONT = Platform.select({
 });
 
 export const PMONO = { dataSet: { pmono: "" } } as object;
+
+export function resolvedStats(file: FileDiffEntry, viewMode: "net" | "edits") {
+  if (viewMode === "net" && file.netHunks !== undefined) {
+    return {
+      added: file.netAdded ?? file.added,
+      removed: file.netRemoved ?? file.removed,
+      isNet: true,
+    };
+  }
+  return { added: file.added, removed: file.removed, isNet: false };
+}
 
 export function StatBadges({
   added,

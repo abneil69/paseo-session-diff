@@ -4,8 +4,8 @@ A [Paseo](https://paseo.sh) plugin for inspecting code changes made during an ag
 
 ## Features
 
-- **Workspace Tab Diff Viewer**: Opens alongside your conversation in the center workspace area (responsive side-by-side layout on wide panes, clearly separated stacked layout on narrow panes).
-- **Tree & List File Browser**: Switch between a compacted directory tree (with collapsible folders) and a flat file list.
+- **Workspace Tab Diff Viewer**: Opens alongside your conversation in the center workspace area (side-by-side layout on wide panes, independently collapsible diffs beneath each file header on narrow panes).
+- **Tree & List File Browser**: On wide panes, switch between a compacted directory tree (with collapsible folders) and a flat file list.
 - **Per-Turn & Full-Session Scopes**: Browse changes turn by turn or inspect aggregated changes across the entire session, with lossless **Net diff** and **Per edit** modes.
 - **Auto-Synced Syntax Highlighting**: Highlights diff hunks using Paseo's own **Settings → Appearance → Syntax Theme** (`GitHub`, `Catppuccin`, `Dracula`, `Tokyo Night`, `One`, `Nord`, `Gruvbox`, `Solarized`) and automatically adapts to light/dark appearance.
 - **Collapsible Per-Turn Chat Card**: Appends a compact, default-collapsed file summary card at the end of turns that modify files, with a configurable visible-row limit so large turns don't stretch the chat timeline.

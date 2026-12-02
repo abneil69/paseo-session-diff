@@ -11,7 +11,7 @@ import {
   ScrollView,
   useToast,
 } from "@getpaseo/plugin/client/ui";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
 import { sessionDiffSettings } from "../shared/contracts";
@@ -24,7 +24,8 @@ import {
 } from "../shared/file-tree";
 import type { FileDiffEntry } from "../shared/session-changes";
 import { alpha } from "./color";
-import { DiffView, MONO_FONT, PMONO, StatBadges } from "./diff-view";
+import { CompactDiffList } from "./compact-diff-list";
+import { DiffView, MONO_FONT, PMONO, resolvedStats, StatBadges } from "./diff-view";
 import { useT } from "./i18n";
 import { getFocus, setConfiguredDefaultScope, subscribeFocus } from "./store";
 import { useSessionChanges } from "./timeline-loader";
@@ -36,7 +37,6 @@ const tabStateSchema = z.object({
   viewMode: z.enum(["net", "edits"]).default("net"),
   fileListMode: z.enum(["tree", "list"]).default("tree"),
   wrap: z.boolean().nullable().default(null),
-  filesExpanded: z.boolean().default(true),
 });
 
 type TabState = z.output<typeof tabStateSchema>;
@@ -48,19 +48,7 @@ const DEFAULT_TAB_STATE: TabState = {
   viewMode: "net",
   fileListMode: "tree",
   wrap: null,
-  filesExpanded: true,
 };
-
-function resolvedStats(file: FileDiffEntry, viewMode: "net" | "edits") {
-  if (viewMode === "net" && file.netHunks !== undefined) {
-    return {
-      added: file.netAdded ?? file.added,
-      removed: file.netRemoved ?? file.removed,
-      isNet: true,
-    };
-  }
-  return { added: file.added, removed: file.removed, isNet: false };
-}
 
 export function SessionDiffPanel({
   params,
@@ -81,6 +69,11 @@ export function SessionDiffPanel({
   const settings = useSettings(sessionDiffSettings);
   const [tabState, setTabState] = useTabState(tab, tabStateSchema, DEFAULT_TAB_STATE);
   const [panelWidth, setPanelWidth] = useState(0);
+  const [compactFocus, setCompactFocus] = useState<{
+    scopeKey: string;
+    filePath: string;
+  } | null>(null);
+  const clearCompactFocus = useCallback(() => setCompactFocus(null), []);
   const [collapsedDirs, setCollapsedDirs] = useState<ReadonlySet<string>>(() => new Set());
 
   const tabStateRef = useRef(tabState);
@@ -125,6 +118,14 @@ export function SessionDiffPanel({
         : undefined;
 
     appliedSeqRef.current = focus.seq;
+    setCompactFocus(
+      focus.filePath
+        ? {
+            scopeKey: focus.scope === "session" ? "session" : `turn:${matchedTurn?.key ?? ""}`,
+            filePath: focus.filePath,
+          }
+        : null,
+    );
     setTabState({
       ...tabStateRef.current,
       scope: focus.scope === "session" ? "session" : "last-turn",
@@ -133,7 +134,6 @@ export function SessionDiffPanel({
           ? (matchedTurn?.key ?? null)
           : tabStateRef.current.selectedTurnKey,
       selectedFilePath: focus.filePath ?? null,
-      filesExpanded: true,
     });
   }, [focus, revision, loading, changes.turns, setTabState]);
 
@@ -153,6 +153,7 @@ export function SessionDiffPanel({
   }, [changes.turns, tabState.selectedTurnKey]);
 
   const activeTurn = activeTurnIndex >= 0 ? changes.turns[activeTurnIndex] : undefined;
+  const scopeKey = effectiveScope === "session" ? "session" : `turn:${activeTurn?.key ?? ""}`;
   const activeFiles =
     effectiveScope === "last-turn" ? (activeTurn?.files ?? []) : changes.sessionFiles;
 
@@ -245,6 +246,9 @@ export function SessionDiffPanel({
   };
 
   const wide = !layout.compact && panelWidth >= 700;
+  const hasNetDiff = !wide && activeFiles.some(
+    (file) => file.netHunks !== undefined && file.edits.length > 1,
+  );
 
   const listFileRow = (f: FileDiffEntry) => {
     const selected = activeFile?.fullPath === f.fullPath;
@@ -433,7 +437,7 @@ export function SessionDiffPanel({
     );
   };
 
-  const renderFileListHeader = (collapsible: boolean) => (
+  const renderFileListHeader = () => (
     <View
       style={{
         flexDirection: "row",
@@ -442,56 +446,14 @@ export function SessionDiffPanel({
         gap: 8,
         paddingHorizontal: 12,
         paddingVertical: 7,
-        borderBottomWidth: !collapsible || tabState.filesExpanded ? 1 : 0,
+        borderBottomWidth: 1,
         borderBottomColor: alpha(c.border, 0.55),
         backgroundColor: c.surface1,
       }}
     >
-      {collapsible ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("panel.toggleFiles")}
-          accessibilityState={{ expanded: tabState.filesExpanded }}
-          onPress={() =>
-            setTabState({
-              ...tabState,
-              filesExpanded: !tabState.filesExpanded,
-            })
-          }
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 5,
-            flex: 1,
-            paddingVertical: 2,
-          }}
-        >
-          <Icon
-            name={tabState.filesExpanded ? "ChevronDown" : "ChevronRight"}
-            size={13}
-            color={c.foregroundMuted}
-          />
-          <Text
-            style={{
-              fontSize: 11,
-              fontWeight: "600",
-              color: c.foregroundMuted,
-            }}
-          >
-            {t("panel.fileCount", { n: activeFiles.length })}
-          </Text>
-        </Pressable>
-      ) : (
-        <Text
-          style={{
-            fontSize: 11,
-            fontWeight: "600",
-            color: c.foregroundMuted,
-          }}
-        >
-          {t("panel.fileCount", { n: activeFiles.length })}
-        </Text>
-      )}
+      <Text style={{ fontSize: 11, fontWeight: "600", color: c.foregroundMuted }}>
+        {t("panel.fileCount", { n: activeFiles.length })}
+      </Text>
 
       <View
         style={{
@@ -537,6 +499,79 @@ export function SessionDiffPanel({
       ? flatTreeRows.map(treeRow)
       : activeFiles.map(listFileRow);
 
+  const renderViewModeToggle = () => (
+    <View
+      style={{
+        flexDirection: "row",
+        padding: 2,
+        borderRadius: 7,
+        backgroundColor: c.surface2,
+      }}
+    >
+      {(["net", "edits"] as const).map((mode) => {
+        const on = tabState.viewMode === mode;
+        return (
+          <Pressable
+            key={mode}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            onPress={() => setTabState({ ...tabState, viewMode: mode })}
+            style={{
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+              borderRadius: 5,
+              backgroundColor: on ? c.surface0 : "transparent",
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: on ? "600" : "400",
+                color: on ? c.foreground : c.foregroundMuted,
+              }}
+            >
+              {t(mode === "net" ? "panel.netDiff" : "panel.perEdit")}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  const renderFileDiff = (file: FileDiffEntry) => {
+    const showNet = file.edits.length > 1 && tabState.viewMode === "net";
+    const singlePlainEdit = file.edits.length === 1;
+    return showNet && file.netHunks ? (
+      <DiffView
+        theme={theme}
+        hunks={file.netHunks}
+        displayPath={file.path}
+        wrap={wrap}
+        heading={`${t("panel.netDiff")} · ${t("panel.editCount", { n: file.edits.length })}`}
+        showCopy
+      />
+    ) : (
+      file.edits.map((edit, idx) => (
+        <DiffView
+          key={edit.callId}
+          theme={theme}
+          hunks={edit.hunks}
+          displayPath={file.path}
+          wrap={wrap}
+          heading={
+            file.edits.length > 1
+              ? t(edit.kind === "write" ? "panel.writeHeading" : "panel.editHeading", {
+                  i: idx + 1,
+                  t: edit.turnNumber,
+                })
+              : undefined
+          }
+          showCopy={!singlePlainEdit}
+        />
+      ))
+    );
+  };
+
   const renderDiffArea = () => {
     if (!activeFile) {
       return (
@@ -557,9 +592,8 @@ export function SessionDiffPanel({
     }
 
     const canNetDiff = activeFile.netHunks !== undefined && activeFile.edits.length > 1;
-    const showNet = canNetDiff && tabState.viewMode === "net";
     const activeStats = resolvedStats(activeFile, tabState.viewMode);
-    const singlePlainEdit = !showNet && activeFile.edits.length === 1;
+    const singlePlainEdit = activeFile.edits.length === 1;
     const pathCut = activeFile.path.lastIndexOf("/") + 1;
 
     return (
@@ -620,44 +654,7 @@ export function SessionDiffPanel({
             </View>
           ) : null}
           <View style={{ flex: 1 }} />
-          {canNetDiff ? (
-            <View
-              style={{
-                flexDirection: "row",
-                padding: 2,
-                borderRadius: 7,
-                backgroundColor: c.surface2,
-              }}
-            >
-              {(["net", "edits"] as const).map((mode) => {
-                const on = tabState.viewMode === mode;
-                return (
-                  <Pressable
-                    key={mode}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    onPress={() => setTabState({ ...tabState, viewMode: mode })}
-                    style={{
-                      paddingHorizontal: 8,
-                      paddingVertical: 3,
-                      borderRadius: 5,
-                      backgroundColor: on ? c.surface0 : "transparent",
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: on ? "600" : "400",
-                        color: on ? c.foreground : c.foregroundMuted,
-                      }}
-                    >
-                      {t(mode === "net" ? "panel.netDiff" : "panel.perEdit")}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
+          {canNetDiff ? renderViewModeToggle() : null}
           {singlePlainEdit ? (
             <Pressable
               accessibilityRole="button"
@@ -687,35 +684,7 @@ export function SessionDiffPanel({
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 12, gap: 10 }}
         >
-          {showNet && activeFile.netHunks ? (
-            <DiffView
-              theme={theme}
-              hunks={activeFile.netHunks}
-              displayPath={activeFile.path}
-              wrap={wrap}
-              heading={`${t("panel.netDiff")} · ${t("panel.editCount", { n: activeFile.edits.length })}`}
-              showCopy
-            />
-          ) : (
-            activeFile.edits.map((edit, idx) => (
-              <DiffView
-                key={edit.callId}
-                theme={theme}
-                hunks={edit.hunks}
-                displayPath={activeFile.path}
-                wrap={wrap}
-                heading={
-                  activeFile.edits.length > 1
-                    ? t(edit.kind === "write" ? "panel.writeHeading" : "panel.editHeading", {
-                        i: idx + 1,
-                        t: edit.turnNumber,
-                      })
-                    : undefined
-                }
-                showCopy={!singlePlainEdit}
-              />
-            ))
-          )}
+          {renderFileDiff(activeFile)}
         </ScrollView>
       </View>
     );
@@ -791,6 +760,8 @@ export function SessionDiffPanel({
               ) : null}
 
               <View style={{ flex: 1 }} />
+
+              {hasNetDiff ? renderViewModeToggle() : null}
 
               <Pressable
                 accessibilityRole="button"
@@ -1017,7 +988,7 @@ export function SessionDiffPanel({
                   backgroundColor: c.surface1,
                 }}
               >
-                {renderFileListHeader(false)}
+                {renderFileListHeader()}
                 <ScrollView
                   style={{ flex: 1 }}
                   contentContainerStyle={{ padding: 8, gap: 2 }}
@@ -1027,36 +998,21 @@ export function SessionDiffPanel({
               </View>
               <View style={{ flex: 1 }}>{renderDiffArea()}</View>
             </View>
+          ) : activeFiles.length > 0 ? (
+            <CompactDiffList
+              key={scopeKey}
+              files={activeFiles}
+              initialFilePath={activeFile?.fullPath}
+              focus={compactFocus?.scopeKey === scopeKey ? compactFocus : null}
+              onFocusHandled={clearCompactFocus}
+              onSelectFile={(file) => setTabState({ ...tabState, selectedFilePath: file.fullPath })}
+              onCopySingleEdit={(file) => handleCopyActiveFile(file, false)}
+              viewMode={tabState.viewMode}
+              renderFileDiff={renderFileDiff}
+              theme={theme}
+            />
           ) : (
-            <View style={{ flex: 1 }}>
-              {activeFiles.length > 0 ? (
-                <>
-                  <View style={{ backgroundColor: c.surface1 }}>
-                    {renderFileListHeader(true)}
-                    {tabState.filesExpanded ? (
-                      <ScrollView
-                        style={{ maxHeight: 224 }}
-                        contentContainerStyle={{ padding: 8, gap: 2 }}
-                        nestedScrollEnabled
-                      >
-                        {renderFileItems()}
-                      </ScrollView>
-                    ) : null}
-                  </View>
-                  {/* Distinct structural separator between file list and diff pane */}
-                  <View
-                    style={{
-                      height: 6,
-                      backgroundColor: alpha(c.surface2, 0.9),
-                      borderTopWidth: 1,
-                      borderBottomWidth: 1,
-                      borderColor: alpha(c.border, 0.9),
-                    }}
-                  />
-                </>
-              ) : null}
-              {renderDiffArea()}
-            </View>
+            renderDiffArea()
           )}
 
           {/* Subtle footer note */}
