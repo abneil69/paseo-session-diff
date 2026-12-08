@@ -47,7 +47,7 @@ test("tokenizeLine handles JSON keys vs string values and Markdown headings", ()
   assert.deepEqual(mdSpans, [{ text: "## Heading", kind: "heading" }]);
 });
 
-test("resolveSyntaxColors returns Paseo-matching palettes for all 8 themes in light and dark", () => {
+test("resolveSyntaxColors supports all 8 Paseo themes in light and dark", () => {
   for (const id of SYNTAX_THEME_IDS) {
     assert.equal(isSyntaxThemeId(id), true);
     const light = resolveSyntaxColors(id, "light");
@@ -56,8 +56,30 @@ test("resolveSyntaxColors returns Paseo-matching palettes for all 8 themes in li
     assert.match(dark.keyword, /^#[0-9a-f]{6}$/i);
   }
   assert.equal(isSyntaxThemeId("nonexistent"), false);
-  // Spot-check One Light colors against Paseo's @getpaseo/highlight
-  assert.equal(resolveSyntaxColors("one", "light").keyword, "#a626a4");
-  assert.equal(resolveSyntaxColors("one", "light").function, "#4078f2");
-  assert.equal(resolveSyntaxColors("one", "dark").keyword, "#c678dd");
+  assert.equal(resolveSyntaxColors("github", "light").keyword, "#cf222e");
+  assert.equal(resolveSyntaxColors("github", "dark").keyword, "#ff7b72");
+});
+
+test("One syntax colors stay readable on plain, added and deleted diff rows", () => {
+  function luminance(hex) {
+    const [r, g, b] = hex.slice(1).match(/../g).map((channel) => {
+      const value = parseInt(channel, 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  for (const [scheme, backgrounds] of Object.entries({
+    light: ["#ffffff", "#e4ebe5", "#f1e4e3", "#f5f5f7", "#dbe2de", "#e8dbdc"],
+    dark: ["#1d1d1d", "#28322a", "#372c2a"],
+  })) {
+    for (const [role, color] of Object.entries(resolveSyntaxColors("one", scheme))) {
+      for (const bg of backgrounds) {
+        const fgLum = luminance(color);
+        const bgLum = luminance(bg);
+        const ratio = (Math.max(fgLum, bgLum) + 0.05) / (Math.min(fgLum, bgLum) + 0.05);
+        assert.ok(ratio >= 4.5, `${scheme} ${role} on ${bg}: ${ratio.toFixed(2)}:1`);
+      }
+    }
+  }
 });

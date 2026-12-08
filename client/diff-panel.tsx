@@ -273,7 +273,7 @@ export function SessionDiffPanel({
           paddingVertical: 6,
           borderRadius: 6,
           backgroundColor: selected
-            ? alpha(c.accent, 0.14)
+            ? alpha(c.accent, 0.10)
             : pressed
               ? c.surface2
               : "transparent",
@@ -399,7 +399,7 @@ export function SessionDiffPanel({
           paddingVertical: 6,
           borderRadius: 6,
           backgroundColor: selected
-            ? alpha(c.accent, 0.14)
+            ? alpha(c.accent, 0.10)
             : pressed
               ? c.surface2
               : "transparent",

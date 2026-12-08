@@ -1,5 +1,4 @@
-// Syntax palettes mirrored from Paseo's built-in @getpaseo/highlight themes
-// so Session Diff stays visually identical to Paseo's own Settings → Appearance → Syntax Theme.
+// Palettes follow Paseo's syntax theme selection. One uses higher contrast on tinted diff rows.
 
 export type SyntaxThemeId =
   | "github"
@@ -166,25 +165,25 @@ const tokyoNight: RolePalette = {
 };
 
 const oneLight: RolePalette = {
-  keyword: "#a626a4",
-  comment: "#a0a1a7",
-  string: "#50a14f",
-  number: "#986801",
-  function: "#4078f2",
-  type: "#c18401",
-  tag: "#e45649",
-  attribute: "#986801",
-  operator: "#0184bc",
+  keyword: "#9b229a",
+  comment: "#58606b",
+  string: "#2f682f",
+  number: "#795200",
+  function: "#2953b4",
+  type: "#805300",
+  tag: "#a1313e",
+  attribute: "#795200",
+  operator: "#02638a",
 };
 
 const oneDark: RolePalette = {
-  keyword: "#c678dd",
-  comment: "#5c6370",
+  keyword: "#ce86e5",
+  comment: "#9ca4b1",
   string: "#98c379",
   number: "#d19a66",
   function: "#61afef",
   type: "#e5c07b",
-  tag: "#e06c75",
+  tag: "#eb8089",
   attribute: "#d19a66",
   operator: "#56b6c2",
 };
