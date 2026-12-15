@@ -22,7 +22,8 @@ import {
   flattenFileTree,
   type FlatTreeRow,
 } from "../shared/file-tree";
-import type { FileDiffEntry } from "../shared/session-changes";
+import { normalizePath, type FileDiffEntry } from "../shared/session-changes";
+import { isTestFile } from "../shared/test-files";
 import { alpha } from "./color";
 import { CompactDiffList } from "./compact-diff-list";
 import { DiffView, MONO_FONT, PMONO, resolvedStats, StatBadges } from "./diff-view";
@@ -36,6 +37,7 @@ const tabStateSchema = z.object({
   selectedFilePath: z.string().nullable().default(null),
   viewMode: z.enum(["net", "edits"]).default("net"),
   fileListMode: z.enum(["tree", "list"]).default("tree"),
+  hideTestFiles: z.boolean().default(false),
   wrap: z.boolean().nullable().default(null),
 });
 
@@ -47,6 +49,7 @@ const DEFAULT_TAB_STATE: TabState = {
   selectedFilePath: null,
   viewMode: "net",
   fileListMode: "tree",
+  hideTestFiles: false,
   wrap: null,
 };
 
@@ -95,8 +98,9 @@ export function SessionDiffPanel({
   );
   const appliedSeqRef = useRef(0);
 
+  const cwd = agent?.cwd ?? "";
   const { changes, loading, loadingMore, hasOlder, error, refresh, loadOlder } =
-    useSessionChanges(params.agentId, agent?.cwd ?? "");
+    useSessionChanges(params.agentId, cwd);
 
   // Apply explicit navigation requests (from clicking a TurnCard file, pill, or /diff) once timeline data settles.
   useEffect(() => {
@@ -134,8 +138,10 @@ export function SessionDiffPanel({
           ? (matchedTurn?.key ?? null)
           : tabStateRef.current.selectedTurnKey,
       selectedFilePath: focus.filePath ?? null,
+      hideTestFiles: tabStateRef.current.hideTestFiles
+        && !(focus.filePath && isTestFile(normalizePath(focus.filePath, cwd))),
     });
-  }, [focus, revision, loading, changes.turns, setTabState]);
+  }, [focus, revision, loading, changes.turns, cwd, setTabState]);
 
   const settingsDefaultScope =
     settings.status === "ready" ? settings.values.defaultScope : "last-turn";
@@ -154,8 +160,14 @@ export function SessionDiffPanel({
 
   const activeTurn = activeTurnIndex >= 0 ? changes.turns[activeTurnIndex] : undefined;
   const scopeKey = effectiveScope === "session" ? "session" : `turn:${activeTurn?.key ?? ""}`;
-  const activeFiles =
+  const scopeFiles =
     effectiveScope === "last-turn" ? (activeTurn?.files ?? []) : changes.sessionFiles;
+  const { hideTestFiles } = tabState;
+  const activeFiles = useMemo(
+    () => hideTestFiles ? scopeFiles.filter((file) => !isTestFile(file.path)) : scopeFiles,
+    [hideTestFiles, scopeFiles],
+  );
+  const testFilterLabel = t(hideTestFiles ? "panel.showTestFiles" : "panel.hideTestFiles");
 
   const activeFile = useMemo(
     () =>
@@ -585,7 +597,9 @@ export function SessionDiffPanel({
           }}
         >
           <Text style={{ fontSize: 13, color: c.foregroundMuted }}>
-            {effectiveScope === "last-turn" ? t("panel.emptyTurn") : t("panel.selectFile")}
+            {scopeFiles.length > 0
+              ? t("panel.allFilesFiltered")
+              : t(effectiveScope === "last-turn" ? "panel.emptyTurn" : "panel.selectFile")}
           </Text>
         </View>
       );
@@ -762,6 +776,29 @@ export function SessionDiffPanel({
               <View style={{ flex: 1 }} />
 
               {hasNetDiff ? renderViewModeToggle() : null}
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={testFilterLabel}
+                accessibilityState={{ selected: hideTestFiles }}
+                onPress={() => setTabState({ ...tabState, hideTestFiles: !hideTestFiles })}
+                style={({ pressed }) => ({
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 4,
+                  paddingHorizontal: 7,
+                  paddingVertical: 4,
+                  borderRadius: 6,
+                  backgroundColor: hideTestFiles || pressed ? c.surface2 : "transparent",
+                  borderWidth: 1,
+                  borderColor: alpha(hideTestFiles ? c.accent : c.border, 0.6),
+                })}
+              >
+                <Icon name="Filter" size={12} color={hideTestFiles ? c.accent : c.foregroundMuted} />
+                <Text style={{ fontSize: 11, color: hideTestFiles ? c.accent : c.foregroundMuted }}>
+                  {testFilterLabel}
+                </Text>
+              </Pressable>
 
               <Pressable
                 accessibilityRole="button"
